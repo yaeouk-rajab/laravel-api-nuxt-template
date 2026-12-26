@@ -34,7 +34,7 @@ api_env=(
 containers=(starter-app-smoke-api starter-app-smoke-worker starter-app-smoke-frontend)
 
 cleanup() {
-  for c in "${containers[@]}"; do
+  for c in starter-app-smoke-db starter-app-smoke-redis starter-app-smoke-rabbitmq "${containers[@]}"; do
     echo "--- $c logs"
     docker logs "$c" 2>&1 || true
   done
@@ -72,7 +72,9 @@ docker run -d --name starter-app-smoke-rabbitmq --network "$network" --network-a
 # -h forces TCP, which opens only after the init scripts have run.
 wait_for docker exec starter-app-smoke-db pg_isready -q -h 127.0.0.1 -U postgres ||
   fail "PostgreSQL never became ready"
-wait_for docker exec starter-app-smoke-rabbitmq rabbitmq-diagnostics -q check_port_connectivity ||
+# As the broker's own user: run as root while it is still starting, the check
+# creates an Erlang cookie the broker cannot read, and the broker exits.
+wait_for docker exec --user rabbitmq starter-app-smoke-rabbitmq rabbitmq-diagnostics -q check_port_connectivity ||
   fail "RabbitMQ never became ready"
 
 docker run --rm --network "$network" "${api_env[@]}" \
