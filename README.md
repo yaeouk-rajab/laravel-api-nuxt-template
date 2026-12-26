@@ -145,6 +145,35 @@ npm run test:e2e             # Playwright: needs the seeded backend
 - **Tests use real Postgres, never SQLite.** RLS, uuid defaults and the role
   split have no SQLite equivalent.
 
+## Releasing
+
+After CI has passed for a commit on `main`, push a tag `vX.Y.Z` (or
+`vX.Y.Z-rc.1`) on it. The release builds the API image (`docker/api/Dockerfile`)
+and the frontend image, smoke tests them together
+(`.github/scripts/smoke-test.sh` migrates, creates a user and logs in from the
+frontend's origin, with the queue worker running), publishes those same images
+to `ghcr.io/<owner>/<repository>-api` and `-frontend`, and creates a GitHub
+Release with their digests, SBOMs and build provenance. An existing version is
+never overwritten.
+
+The API image also runs the migrations (`php artisan migrate
+--database=pgsql_migrator --force`) and the worker (`php artisan queue:work`,
+stopped with `SIGTERM`). Set the frontend's `NUXT_PUBLIC_API_ORIGIN` and
+`NUXT_PUBLIC_API_BASE` when you run it. Until you commit `composer.lock`, each
+build takes the newest PHP packages that `composer.json` allows.
+
+The steps are in a shared workflow,
+[release-workflows](https://github.com/yaeouk-rajab/release-workflows), pinned
+to a commit in `.github/workflows/release.yml`. To stop depending on it, copy
+its `container-release.yml` into this repository and point `uses:` at the copy.
+
+The shared workflow signs the images, so verify with it as the signer:
+
+```bash
+gh attestation verify oci://ghcr.io/<owner>/<repository>-api@<digest> \
+  --repo <owner>/<repository> --signer-repo yaeouk-rajab/release-workflows
+```
+
 ## Project layout
 
 ```
