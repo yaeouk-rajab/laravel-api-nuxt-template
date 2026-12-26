@@ -4,7 +4,7 @@
 #
 #   docker build -f docker/api/Dockerfile .
 
-FROM php:8.4-apache AS base
+FROM php:8.5-apache AS base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev unzip git \
